@@ -26,7 +26,10 @@ private:
     DataContiner buffer_[BuffSize];
     alignas(Alignment) size_t producer_counter_;
     alignas(Alignment) size_t consumer_counter_;
+
+#if not defined(NDEBUG)
     bool peeked_;
+#endif
     
 public:
     RingBuffer() : producer_counter_(0), consumer_counter_(0) {
@@ -143,8 +146,10 @@ public:
         if (container.next_producer_counter_ != consumer_counter_ + 1)
             return nullptr;
         std::atomic_thread_fence(std::memory_order_acquire);
+#if not defined(NDEBUG)
         // return the item ptr without updating the consumer counter
         peeked_ = true;
+#endif
         return &container.data;
     }
     
@@ -152,10 +157,12 @@ public:
      * Pop the next item from the buffer after a peek without returning it.
      */
     __always_inline void pop() {
+#if not defined(NDEBUG)
         // check if the item has been peeked, if not throw an exception since the item is invalid to pop
         if (!peeked_)
             throw std::runtime_error("The item is invalid to pop since it has not been peeked.");
         peeked_ = false;
+#endif
         // call the destructor of the item
         buffer_[consumer_counter_ & kBuffMask].data.~T();
         // update the consumer counter
